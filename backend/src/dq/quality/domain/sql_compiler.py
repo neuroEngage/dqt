@@ -93,6 +93,12 @@ def _not_remediated_or_pass(col: exp.Expression, inner: exp.Expression) -> exp.E
     return _paren(exp.Or(this=is_remediated, expression=_paren(inner)))
 
 
+def _require_col(col_name: str | None) -> str:
+    if col_name is None:
+        raise ValueError("Predicate requires a column name")
+    return col_name
+
+
 def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
     pred: Predicate,
     *,
@@ -105,11 +111,11 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
     col_name = pred.column
 
     if op == PredicateOp.NOT_NULL:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         return exp.Not(this=exp.Is(this=_col_expr(col_name, table_alias), expression=exp.Null()))
 
     if op == PredicateOp.NOT_BLANK:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         stripped = _strip_blank_text(c)
         return exp.And(
@@ -118,7 +124,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         )
 
     if op == PredicateOp.NOT_PLACEHOLDER:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         placeholders = args.get("placeholders") or list(DEFAULT_PLACEHOLDERS)
         case_sensitive = bool(args.get("case_sensitive", False))
@@ -133,7 +139,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         )
 
     if op == PredicateOp.MATCHES_REGEX:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         pattern = str(args["pattern"])
         ci = bool(args.get("case_insensitive", False))
@@ -146,7 +152,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return _null_passes(c, _not_remediated_or_pass(c, regex_expr))
 
     if op == PredicateOp.IN_SET:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         values = list(args["values"])
         ci = bool(args.get("case_insensitive", False))
@@ -162,7 +168,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return _null_passes(c, _not_remediated_or_pass(c, in_expr))
 
     if op == PredicateOp.BETWEEN:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         lo = args.get("min")
         hi = args.get("max")
@@ -183,7 +189,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return _null_passes(c, cond)
 
     if op == PredicateOp.LENGTH_BETWEEN:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         lo = args.get("min")
         hi = args.get("max")
@@ -256,7 +262,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return exp.Or(this=fk_any_null, expression=exp.Exists(this=subq))
 
     if op == PredicateOp.COLUMN_ORDER:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         other_name = str(args["other"])
         c1 = _col_expr(col_name, table_alias)
         c2 = _col_expr(other_name, table_alias)
@@ -273,7 +279,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         )
 
     if op == PredicateOp.NOT_FUTURE:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         grace_s = float(args.get("grace_seconds", 0))
         cutoff = (now.astimezone(UTC) + timedelta(seconds=grace_s)).replace(tzinfo=None)
@@ -281,7 +287,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return _null_passes(c, exp.LTE(this=_cast_timestamp(c), expression=cutoff_lit))
 
     if op == PredicateOp.WITHIN_AGE:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         max_days = float(args["max_days"])
         cutoff = (now.astimezone(UTC) - timedelta(days=max_days)).replace(tzinfo=None)
@@ -289,7 +295,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return _null_passes(c, exp.GTE(this=_cast_timestamp(c), expression=cutoff_lit))
 
     if op == PredicateOp.CASE_CONSISTENT:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         mode = str(args.get("mode", "dominant"))
         text_c = _cast_text(c)
@@ -328,7 +334,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return _null_passes(c, _not_remediated_or_pass(c, case_cond))
 
     if op == PredicateOp.NOT_OUTLIER_IQR:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         k = float(args.get("k", 1.5))
         min_samples = int(args.get("min_samples", 20))
@@ -381,7 +387,7 @@ def _compile_leaf(  # noqa: PLR0911, PLR0912, PLR0915
         return _null_passes(c, _paren(exp.Or(this=skip_cond, expression=in_bounds)))
 
     if op == PredicateOp.NOT_OUTLIER_ZSCORE:
-        assert col_name is not None
+        col_name = _require_col(col_name)
         c = _col_expr(col_name, table_alias)
         threshold = float(args.get("threshold", 3.0))
         min_samples = int(args.get("min_samples", 20))

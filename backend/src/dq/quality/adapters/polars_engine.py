@@ -44,6 +44,18 @@ def _null_passes(col_expr: pl.Expr, inner: pl.Expr) -> pl.Expr:
     return col_expr.is_null() | inner.fill_null(False)
 
 
+def _require_col(col_name: str | None) -> str:
+    if col_name is None:
+        raise ValueError("Predicate requires a column name")
+    return col_name
+
+
+def _require_expr(expr: pl.Expr | None) -> pl.Expr:
+    if expr is None:
+        raise ValueError("Expected non-empty Polars expression")
+    return expr
+
+
 def _not_remediated_or(col_expr: pl.Expr, inner: pl.Expr) -> pl.Expr:
     return (col_expr.cast(pl.String) == pl.lit(REMEDIATION_SAFE_LABEL)) | inner
 
@@ -52,7 +64,7 @@ def _compile_text_and_set_leaf(pred: Predicate) -> pl.Expr:  # noqa: PLR0912
     op = pred.op
     args = pred.args
     col_name = pred.column
-    assert col_name is not None
+    col_name = _require_col(col_name)
     c = pl.col(col_name)
 
     if op == PredicateOp.NOT_NULL:
@@ -112,7 +124,7 @@ def _compile_range_and_time_leaf(
     op = pred.op
     args = pred.args
     col_name = pred.column
-    assert col_name is not None
+    col_name = _require_col(col_name)
     c = pl.col(col_name)
 
     if op == PredicateOp.BETWEEN:
@@ -125,8 +137,7 @@ def _compile_range_and_time_leaf(
             if hi is not None:
                 c_hi = target <= pl.lit(hi).str.to_datetime(strict=False)
                 cond = c_hi if cond is None else (cond & c_hi)
-            assert cond is not None
-            return _null_passes(c, cond)
+            return _null_passes(c, _require_expr(cond))
         num_c = c.cast(pl.Float64, strict=False)
         cond = None
         if lo is not None:
@@ -134,8 +145,7 @@ def _compile_range_and_time_leaf(
         if hi is not None:
             c_hi = num_c <= float(hi)
             cond = c_hi if cond is None else (cond & c_hi)
-        assert cond is not None
-        return _null_passes(c, cond)
+        return _null_passes(c, _require_expr(cond))
 
     if op == PredicateOp.LENGTH_BETWEEN:
         lo, hi = args.get("min"), args.get("max")
@@ -146,8 +156,7 @@ def _compile_range_and_time_leaf(
         if hi is not None:
             c_hi = length_expr <= int(hi)
             cond = c_hi if cond is None else (cond & c_hi)
-        assert cond is not None
-        return _null_passes(c, _not_remediated_or(c, cond))
+        return _null_passes(c, _not_remediated_or(c, _require_expr(cond)))
 
     if op == PredicateOp.COLUMN_ORDER:
         other = str(args["other"])
@@ -227,7 +236,7 @@ def _compile_relational_and_stat_leaf(
         src_tuple_expr = pl.concat_str([pl.col(c).cast(pl.String) for c in cols], separator=sep)
         return any_null | src_tuple_expr.is_in(valid_strs)
 
-    assert col_name is not None
+    col_name = _require_col(col_name)
     c = pl.col(col_name)
     num_c = c.cast(pl.Float64, strict=False)
     cnt = num_c.count()
@@ -616,8 +625,7 @@ class PolarsEngine:
                 for prev_k in key_cols[:idx]:
                     gt_part = (pl.col(prev_k) == pl.lit(keyset_after[prev_k])) & gt_part
                 ks_expr = gt_part if ks_expr is None else (ks_expr | gt_part)
-            assert ks_expr is not None
-            paged = failing.filter(ks_expr).head(limit)
+            paged = failing.filter(_require_expr(ks_expr)).head(limit)
         else:
             paged = failing.slice(offset, limit)
 

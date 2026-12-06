@@ -148,7 +148,8 @@ class SqlAlchemyInsightsRepo:
                     f"Snapshot already exists for version {snap.version_id}",
                     {"version_id": snap.version_id},
                 )
-            assert snap.captured_at is not None
+            if snap.captured_at is None:
+                raise RuntimeError("Snapshot captured_at must be set before persistence")
             row = VersionSnapshotRow(
                 version_id=snap.version_id,
                 workspace_id=stored.workspace_id,

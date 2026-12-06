@@ -154,6 +154,7 @@ class SourcesService:
         max_excel_upload_mb: int = 50,
         max_query_rows: int = 10_000,
         query_timeout_s: int = 30,
+        on_dataset_registered: Callable[[Principal, DatasetView], None] | None = None,
     ) -> None:
         self._repo = repo
         self._vault = vault
@@ -167,6 +168,7 @@ class SourcesService:
         self._max_excel_upload_mb = max_excel_upload_mb
         self._max_query_rows = max_query_rows
         self._query_timeout_s = query_timeout_s
+        self._on_dataset_registered = on_dataset_registered
 
     def _default_connector(self, rec: ConnectionRecord, password: str) -> SourceConnector:
         cfg = PostgresConfig(
@@ -540,7 +542,7 @@ class SourcesService:
             saved.id,
             {"name": saved.name, "kind": saved.kind, "row_key": resolution.columns},
         )
-        return DatasetView(
+        view = DatasetView(
             id=saved.id,
             workspace_id=saved.workspace_id,
             name=saved.name,
@@ -552,6 +554,9 @@ class SourcesService:
             row_key=resolution.columns,
             warnings=resolution.warnings,
         )
+        if self._on_dataset_registered is not None:
+            self._on_dataset_registered(principal, view)
+        return view
 
     def get_dataset(self, principal: Principal, dataset_id: Id) -> DatasetRef:
         ws_id = _workspace_id(principal)

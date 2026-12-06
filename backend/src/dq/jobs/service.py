@@ -403,7 +403,8 @@ class JobService:
 
     def _execute_pipeline_job(self, entry: JobEntry) -> JobInfo:
         state = entry.pipeline_state
-        assert state is not None
+        if state is None:
+            raise RuntimeError(f"Pipeline job {entry.job_id} missing pipeline_state")
         job_id = entry.job_id
         total = len(state.steps)
         now = self.clock.now()

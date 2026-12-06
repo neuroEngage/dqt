@@ -389,7 +389,7 @@ class PostgresConnector:
             FROM rels
             ORDER BY {order_sql}
             OFFSET :offset LIMIT :limit
-            """  # noqa: S608
+            """  # noqa: S608  # nosec B608
         )
         try:
             with self._engine().connect() as conn:
@@ -522,7 +522,7 @@ class PostgresConnector:
             WHERE con.contype = 'f'
               {filter_sql}
             ORDER BY from_table, to_table
-            """  # noqa: S608
+            """  # noqa: S608  # nosec B608
         )
         params = {"schema": schema} if schema is not None else {}
         try:

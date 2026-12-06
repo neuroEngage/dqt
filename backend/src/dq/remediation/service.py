@@ -126,12 +126,13 @@ class RemediationService:
         relation: str,
         row_key: Sequence[str] = (),
         environment: Environment = Environment.DEVELOPMENT,
+        version_id: Id | None = None,
     ) -> DatasetVersionRecord:
         """Create immutable ``v1`` for a newly registered dataset."""
         self._authorizer.require(principal, Permission.DATASET_REGISTER)
         ws = self._ws(principal)
         v1 = DatasetVersionRecord(
-            version_id=new_id(),
+            version_id=version_id or new_id(),
             workspace_id=ws,
             dataset_id=dataset_id,
             parent_version_id=None,

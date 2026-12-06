@@ -380,13 +380,14 @@ class FakeSourceConnector:
                     sch, tbl = full_name.split(".", 1)
                     con.execute(f'CREATE SCHEMA IF NOT EXISTS "{sch}"')
                     con.register(f"__tmp_{sch}_{tbl}", df.to_arrow())
-                    view_sql = f'CREATE OR REPLACE VIEW "{sch}"."{tbl}" AS SELECT * FROM "__tmp_{sch}_{tbl}"'  # noqa: E501, S608
+                    view_sql = f'CREATE OR REPLACE VIEW "{sch}"."{tbl}" AS SELECT * FROM "__tmp_{sch}_{tbl}"'  # noqa: E501, S608  # nosec B608
                     con.execute(view_sql)
                 else:
                     con.register(full_name, df.to_arrow())
             arrow_tbl = con.sql(sql).to_arrow_table()
             out = pl.from_arrow(arrow_tbl)
-            assert isinstance(out, pl.DataFrame)
+            if not isinstance(out, pl.DataFrame):
+                raise RuntimeError("Expected Polars DataFrame from DuckDB arrow table")
             return out.head(limit)
         finally:
             con.close()

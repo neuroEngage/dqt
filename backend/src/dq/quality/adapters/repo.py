@@ -367,7 +367,8 @@ class SqlQualityRepository:
             return True
 
     def save_assessment(self, workspace_id: Id, assessment: Assessment) -> Assessment:
-        assert assessment.created_at is not None
+        if assessment.created_at is None:
+            raise RuntimeError("Assessment created_at must be set before persistence")
         with self._factory() as session:
             rec = AssessmentRecord(
                 assessment_id=assessment.assessment_id,

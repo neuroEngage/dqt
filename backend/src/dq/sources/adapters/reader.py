@@ -41,7 +41,7 @@ def _build_pg_sample_sql(
     safe_limit = max(1, int(limit))
     # Use TABLESAMPLE SYSTEM ... REPEATABLE for deterministic, bounded-IO sampling
     return (
-        f"SELECT {cols_sql} FROM {quoted_rel} "  # noqa: S608
+        f"SELECT {cols_sql} FROM {quoted_rel} "  # noqa: S608  # nosec B608
         f"TABLESAMPLE SYSTEM ({pct}) REPEATABLE ({safe_seed}) "
         f"LIMIT {safe_limit}"
     )
@@ -112,7 +112,7 @@ class DefaultDatasetReader:
                 if columns
                 else "*"
             )
-            fallback_sql = f"SELECT {cols_sql} FROM {quoted_rel} LIMIT {int(limit)}"  # noqa: S608
+            fallback_sql = f"SELECT {cols_sql} FROM {quoted_rel} LIMIT {int(limit)}"  # noqa: S608  # nosec B608
             # Validate generated SQL parses cleanly in sqlglot
             sqlglot.parse_one(fallback_sql, read="postgres")
             df = connector.run_readonly(

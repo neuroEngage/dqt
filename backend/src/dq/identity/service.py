@@ -192,7 +192,8 @@ class IdentityService:
         ):
             raise conflict("Cannot demote the last active admin")
         updated = self._repo.update_user_admin(target_user_id, is_admin)
-        assert updated is not None
+        if updated is None:
+            raise not_found("user", target_user_id)
         self._record_audit(
             actor_id=actor.user_id,
             workspace_id=actor.workspace_id,
@@ -221,7 +222,8 @@ class IdentityService:
         if target.is_admin and target.is_active and self._repo.count_active_admins() <= 1:
             raise conflict("Cannot disable the last active admin")
         updated = self._repo.update_user_active(target_user_id, False)
-        assert updated is not None
+        if updated is None:
+            raise not_found("user", target_user_id)
         self._provider.revoke_all(target_user_id)
         self._record_audit(
             actor_id=actor.user_id,
