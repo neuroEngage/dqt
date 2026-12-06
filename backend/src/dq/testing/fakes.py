@@ -380,10 +380,8 @@ class FakeSourceConnector:
                     sch, tbl = full_name.split(".", 1)
                     con.execute(f'CREATE SCHEMA IF NOT EXISTS "{sch}"')
                     con.register(f"__tmp_{sch}_{tbl}", df.to_arrow())
-                    con.execute(
-                        f'CREATE OR REPLACE VIEW "{sch}"."{tbl}" '
-                        f'AS SELECT * FROM "__tmp_{sch}_{tbl}"'  # noqa: S608
-                    )
+                    view_sql = f'CREATE OR REPLACE VIEW "{sch}"."{tbl}" AS SELECT * FROM "__tmp_{sch}_{tbl}"'  # noqa: E501, S608
+                    con.execute(view_sql)
                 else:
                     con.register(full_name, df.to_arrow())
             arrow_tbl = con.sql(sql).to_arrow_table()
